@@ -1,4 +1,4 @@
-const C = 'fic-shelf-v2';
+const C = 'fic-shelf-v3';
 self.addEventListener('install', e =>
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html']))));
 self.addEventListener('activate', e =>

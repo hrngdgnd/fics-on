@@ -82,6 +82,7 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 <main><div id="list"></div></main>
 <div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
 <div id="toast" hidden></div>
+<input id="file" type="file" multiple accept=".json,.csv,.epub,.html,.htm,application/json,text/csv,application/epub+zip,text/html" hidden>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -161,7 +162,7 @@ function openForm(f,isNew,raw){
   sheet(`<h2>${isNew?'Add a fic':'Edit fic'}</h2>
   <label>AO3 link or shared text<textarea id="link" rows="2" placeholder="https://archiveofourown.org/works/…">${esc(raw||f.chapUrl||f.url||'')}</textarea></label>
   <div class="hint" id="hint"></div>
-  ${isNew?'<button data-a="clip" class="chip">Paste from clipboard</button>':''}
+  ${isNew?'<div class="chips"><button data-a="clip" class="chip">Paste from clipboard</button><button data-a="file" class="chip">Import AO3 download</button></div>':''}
   <label>Title<input id="title" value="${v('title')}"></label>
   <div class="two"><label>Author<input id="author" value="${v('author')}"></label><label>Fandom<input id="fandom" value="${v('fandom')}"></label></div>
   <div class="two"><label>Ship<input id="ship" value="${v('ship')}"></label><label>Series<input id="series" value="${v('series')}"></label></div>
@@ -203,13 +204,73 @@ function openSettings(){
   <div class="lbl">Theme</div><div class="chips">${['auto','light','dark'].map(t=>`<button class="chip ${S.theme==t?'on':''}" data-a="theme" data-v="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
   <div class="lbl">Shelves</div>${sh.length?sh.map(s=>`<div class="shr"><span>${esc(s)} <small>(${S.fics.filter(f=>f.shelves.includes(s)).length})</small></span><button class="danger" data-a="delshelf" data-s="${esc(s)}">Remove</button></div>`).join(''):'<p class="hint">No shelves yet. Add them when you save a fic.</p>'}
   <div class="lbl">Your data ${S.lastBackup?'(last exported '+new Date(S.lastBackup).toLocaleDateString()+')':'(never exported)'}</div>
-  <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="file">Import file</button><button class="chip" data-a="imp">Import from box</button><input id="file" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>
+  <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="file">Import file</button><button class="chip" data-a="imp">Import from box</button></div>
   <textarea id="box" rows="6" placeholder="Exports appear here. To restore, paste a JSON export here and tap Import." style="margin-top:8px"></textarea>
-  <p class="hint">Import file accepts a JSON or CSV export. JSON restores everything, and the newer copy of a fic wins. CSV only adds fics that aren’t already on your shelf. Everything is stored on this device only, so export now and then.</p>
+  <p class="hint">Import file accepts AO3 downloads (EPUB or HTML) and JSON or CSV exports. One AO3 download opens the add form so you can set a status and shelves. Several at once are added to Want to read. JSON restores everything (newer copy wins), and CSV only adds new fics. Everything is stored on this device only, so export now and then.</p>
   <div class="bar"><button data-a="close">Done</button></div>`);
 }
 const csv=()=>[['title','author','fandom','ship','series','status','rating','chapters_read','chapters_total','shelves','url','notes'],...S.fics.map(f=>[f.title,f.author,f.fandom,f.ship,f.series,f.status,f.rating,f.ch,f.tot||'',f.shelves.join('; '),f.url,f.notes])].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
 
+/* AO3 download import (EPUB or HTML), parsed on-device */
+async function unzip(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),dec=new TextDecoder();let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65600);i--)if(v.getUint32(i,true)==0x06054b50){e=i;break}
+  if(e<0)throw 0;
+  const n=v.getUint16(e+10,true),F={};let p=v.getUint32(e+16,true);
+  for(let k=0;k<n;k++){
+    const nl=v.getUint16(p+28,true),el=v.getUint16(p+30,true),cl=v.getUint16(p+32,true);
+    F[dec.decode(u.subarray(p+46,p+46+nl))]={m:v.getUint16(p+10,true),c:v.getUint32(p+20,true),o:v.getUint32(p+42,true)};
+    p+=46+nl+el+cl}
+  return {names:Object.keys(F),async read(name){
+    const f=F[name],s=f.o+30+v.getUint16(f.o+26,true)+v.getUint16(f.o+28,true),b=u.slice(s,s+f.c);
+    if(f.m==0)return dec.decode(b);
+    return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}};
+}
+const setId=(o,id)=>{o.id=id;o.url='https://archiveofourown.org/works/'+id};
+function parseWorkHtml(html){
+  const d=new DOMParser().parseFromString(html,'text/html'),o=blank(),clean=s=>(s||'').replace(/\s+/g,' ').trim();
+  const meta=d.querySelector('.meta')||d.body;
+  o.title=clean((meta.querySelector('h1')||d.querySelector('title')||{}).textContent);
+  const au=[...d.querySelectorAll('a[rel="author"]')].map(a=>clean(a.textContent));
+  o.author=[...new Set(au)].join(', ')||clean(((meta.querySelector('.byline')||{}).textContent||'').replace(/^by\s+/i,''));
+  const m=(meta.innerHTML||'').slice(0,8000).match(/archiveofourown\.(?:org|com|gay)\/works\/(\d+)/i);
+  if(m)setId(o,m[1]);
+  d.querySelectorAll('dl.tags dt, .meta dt').forEach(dt=>{
+    const k=clean(dt.textContent).replace(/:$/,'').toLowerCase(),dd=dt.nextElementSibling;if(!dd)return;
+    const L=[...dd.querySelectorAll('a')].map(a=>clean(a.textContent)),txt=clean(dd.textContent);
+    if(k=='fandom'&&!o.fandom)o.fandom=L[0]||txt;
+    else if(k.startsWith('relationship')&&!o.ship)o.ship=L[0]||txt;
+    else if(k=='series'&&!o.series)o.series=L[0]||txt.replace(/^Part \d+ of /i,'');
+    else if(k=='stats'){const c=txt.match(/Chapters:\s*(\d+)\s*\/\s*(\d+|\?)/i);if(c)o.tot=c[2]=='?'?0:+c[2]}
+  });
+  if(!o.title&&!o.id)throw 0;
+  return o;
+}
+async function readEpub(file){
+  const z=await unzip(await file.arrayBuffer());let o=null;
+  for(const n of z.names.filter(n=>/\.x?html?$/i.test(n)).slice(0,6)){
+    const h=await z.read(n);if(/class="tags"|Archive Warning/i.test(h)){try{o=parseWorkHtml(h)}catch(e){}break}}
+  const opf=z.names.find(n=>/\.opf$/i.test(n));
+  if(opf){const d=new DOMParser().parseFromString(await z.read(opf),'text/xml'),t=s=>{const e=d.getElementsByTagNameNS('*',s)[0];return e?e.textContent.trim():''};
+    o=o||blank();o.title=o.title||t('title');o.author=o.author||t('creator');
+    if(!o.id){const m=(d.documentElement.textContent||'').match(/archiveofourown\.(?:org|com|gay)\/works\/(\d+)/i);if(m)setId(o,m[1])}}
+  if(!o||(!o.title&&!o.id))throw 0;
+  return o;
+}
+async function importFiles(files){
+  let added=0,skipped=0,bad=0;const works=[];
+  for(const file of files){try{
+    const ext=file.name.split('.').pop().toLowerCase();
+    if(ext=='json'||ext=='csv')added+=importData(await file.text());
+    else works.push(ext=='epub'?await readEpub(file):parseWorkHtml(await file.text()));
+  }catch(e){bad++}}
+  if(works.length==1&&files.length==1){const w=works[0],ex=w.id&&S.fics.find(x=>x.id==w.id);
+    if(ex){toast('Already on your shelf');openForm(ex,false)}else openForm(w,true,w.url||'');return}
+  works.forEach(w=>{if(w.id&&S.fics.some(x=>x.id==w.id)){skipped++;return}
+    w.id=w.id||'m'+Date.now()+Math.random().toString(36).slice(2,6);S.fics.push(w);added++});
+  save();closeSheet();
+  toast('Added '+added+(skipped?', skipped '+skipped+' already saved':'')+(bad?', '+bad+' unreadable':''));
+}
 function fromCsv(t){
   const rows=[];let r=[],c='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];
@@ -263,7 +324,7 @@ document.addEventListener('click',e=>{
   if(t.closest('a'))return;
   const c=t.closest('.card');if(c){const f=S.fics.find(x=>x.id==c.dataset.id);if(f)openForm(f,false)}
 });
-document.addEventListener('change',e=>{if(e.target.id!='file')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>doImport(String(r.result));r.onerror=()=>toast('Couldn’t read that file');r.readAsText(f);e.target.value=''});
+document.addEventListener('change',e=>{if(e.target.id!='file')return;const fs=[...e.target.files];e.target.value='';if(fs.length)importFiles(fs)});
 document.addEventListener('input',e=>{if(e.target.id=='link'&&cur)applyParse(e.target.value)});
 $('#q').addEventListener('input',e=>{V.q=e.target.value;render()});
 $('#fShelf').addEventListener('change',e=>{V.shelf=e.target.value;render()});
