@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fic Shelf</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4b3fa0">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#eef0f4;--card:#fff;--ink:#1d2230;--mut:#69708a;--line:#dcdfe8;--acc:#4b3fa0;--on:#fff;--chip:#e6e8f2;--ok:#2f7d5b;--warn:#b5721d;--bad:#a8394a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141b;--card:#1b1e28;--ink:#e8eaf3;--mut:#9399b3;--line:#2b2f3f;--acc:#a99cff;--on:#12141b;--chip:#272b3b;--ok:#6fcfa0;--warn:#e3a95c;--bad:#ef8a9a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12141b;--card:#1b1e28;--ink:#e8eaf3;--mut:#9399b3;--line:#2b2f3f;--acc:#a99cff;--on:#12141b;--chip:#272b3b;--ok:#6fcfa0;--warn:#e3a95c;--bad:#ef8a9a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:700 24px/1 Georgia,"Iowan Old Style",serif;margin:0;flex:1;letter-spacing:-.01em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:38px}
+button.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+button.danger{color:var(--bad)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+textarea{resize:vertical}
+#q{margin-top:10px}
+#tabs{display:flex;gap:6px;overflow-x:auto;margin:10px -14px 0;padding:0 14px 2px;scrollbar-width:none}
+.tab{white-space:nowrap;border-radius:999px;padding:6px 12px;min-height:34px}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab small{opacity:.6;margin-left:3px}
+.filters{display:flex;gap:6px;margin-top:8px}
+.filters select{flex:1;min-width:0;padding:7px 8px;font-size:13px}
+main{padding:12px 14px 80px;max-width:640px;margin:0 auto}
+.meta{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px;margin:0 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card h3{font:700 17px/1.25 Georgia,"Iowan Old Style",serif;margin:0}
+.sub{margin:2px 0 0;color:var(--mut);font-size:13px}
+.b{font-size:12px;white-space:nowrap;border-radius:999px;padding:2px 9px;border:1px solid currentColor}
+.b-reading{color:var(--acc)}.b-finished{color:var(--ok)}.b-hold{color:var(--warn)}.b-dnf{color:var(--bad)}.b-want{color:var(--mut)}
+.prog{height:5px;border-radius:3px;background:var(--chip);margin:10px 0 6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc)}
+.sm{font-size:13px;color:var(--mut);margin-top:6px;align-items:center}
+.stars{color:var(--warn);letter-spacing:1px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12px;border:1px solid transparent;min-height:0}
+button.chip{cursor:pointer;min-height:32px;padding:5px 12px}
+.chip.on{background:var(--acc);color:var(--on)}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button,.acts a{font-size:13px;padding:6px 12px;min-height:34px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
+.acts a{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.gh{margin:16px 2px 8px;font:700 15px Georgia,serif}.gh small{font:400 13px system-ui;color:var(--mut);margin-left:6px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.empty h2{font:700 20px Georgia,serif;color:var(--ink);margin:0 0 8px}
+.banner{background:var(--chip);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#ov{position:fixed;inset:0;background:rgba(10,12,20,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#ov[hidden]{display:none}
+#sh{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+#sh h2{font:700 21px Georgia,serif;margin:0 0 10px}
+label,.lbl{display:block;font-size:13px;color:var(--mut);margin-top:12px}
+label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;margin-top:4px;color:var(--mut);min-height:16px}.hint.ok{color:var(--ok)}.hint.err{color:var(--bad)}
+.bar{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.star{font-size:26px;background:none;border:0;padding:0 4px;min-height:40px;color:var(--mut)}.star.on{color:var(--warn)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%}
+#toast[hidden]{display:none}
+.shr{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Fic Shelf</h1><button class="pri" data-a="add">Add fic</button><button data-a="settings" aria-label="Settings and backup">⚙</button></div>
+  <input id="q" type="search" placeholder="Search titles, authors, ships, notes…">
+  <div id="tabs"></div>
+  <div class="filters"><select id="fShelf" aria-label="Shelf"></select><select id="fFandom" aria-label="Fandom"></select><select id="fSort" aria-label="Sort">
+    <option value="updated">Recent</option><option value="added">Date added</option><option value="title">Title</option><option value="rating">Rating</option></select></div>
+</header>
+<main><div id="list"></div></main>
+<div id="ov" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
+<div id="toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST=[['want','Want to read'],['reading','Reading'],['finished','Finished'],['hold','On hold'],['dnf','DNF']];
+const stName=k=>(ST.find(x=>x[0]==k)||[])[1]||k;
+let S={fics:[],shelves:[],lastBackup:0,theme:'auto'},V={st:'all',q:'',sort:'updated',shelf:'',fandom:'',group:false},cur=null,db=null;
+
+/* storage: IndexedDB, with in-memory fallback */
+function idb(){return new Promise(res=>{try{const r=indexedDB.open('ficshelf',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
+function load(){return new Promise(res=>{if(!db)return res();try{const q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result);q.onerror=()=>res()}catch(e){res()}})}
+function persist(){try{db&&db.transaction('kv','readwrite').objectStore('kv').put(S,'state')}catch(e){}}
+function save(){persist();render()}
+
+/* link + shared-text parsing (no network requests) */
+function parseLink(t){
+  const m=String(t||'').match(/archiveofourown\.(?:org|com|gay)\/(?:collections\/[\w-]+\/)?works\/(\d+)(?:\/chapters\/(\d+))?/i);
+  if(!m)return null;
+  const id=m[1],o={id,url:'https://archiveofourown.org/works/'+id,chapUrl:m[2]?'https://archiveofourown.org/works/'+id+'/chapters/'+m[2]:'',title:'',author:'',fandom:'',chNum:0};
+  const s=t.replace(/https?:\/\/\S+/g,'').replace(/\[?Archive of Our Own\]?/ig,'').replace(/\s+/g,' ').trim();
+  const p=s.split(/\s+-\s+/).map(x=>x.trim()).filter(Boolean);
+  const ci=p.findIndex((x,i)=>i>0&&/^Chapter \d+/i.test(x));
+  if(ci>0){o.chNum=+p[ci].match(/\d+/)[0];p.splice(ci,1)}
+  if(p.length>=3){o.fandom=p.pop();o.author=p.pop();o.title=p.join(' - ')}
+  else if(p.length==2){o.title=p[0];o.author=p[1]}
+  else if(p.length==1)o.title=p[0];
+  return o;
+}
+const blank=()=>({id:'',url:'',chapUrl:'',title:'',author:'',fandom:'',ship:'',series:'',ch:0,tot:0,status:'want',rating:0,shelves:[],notes:'',added:Date.now(),updated:Date.now()});
+const allShelves=()=>[...new Set([...S.shelves,...S.fics.flatMap(f=>f.shelves)])].sort((a,b)=>a.localeCompare(b));
+
+/* list rendering */
+function filtered(){
+  let a=S.fics.filter(f=>(V.st=='all'||f.status==V.st)&&(!V.shelf||f.shelves.includes(V.shelf))&&(!V.fandom||f.fandom==V.fandom));
+  const q=V.q.toLowerCase().trim();
+  if(q)a=a.filter(f=>[f.title,f.author,f.fandom,f.ship,f.series,f.notes,f.shelves.join(' ')].join(' ').toLowerCase().includes(q));
+  const k=V.sort;
+  return a.sort((x,y)=>k=='title'?x.title.localeCompare(y.title):k=='rating'?y.rating-x.rating:k=='added'?y.added-x.added:y.updated-x.updated);
+}
+function card(f){
+  const pct=f.tot?Math.min(100,f.ch/f.tot*100):0;
+  return `<article class="card" data-id="${esc(f.id)}"><div class="row"><h3>${esc(f.title||'Untitled')}</h3><span class="b b-${f.status}">${stName(f.status)}</span></div>
+  <p class="sub">${esc(f.author||'Unknown author')}${f.fandom?', '+esc(f.fandom):''}</p>${f.ship?`<p class="sub">${esc(f.ship)}</p>`:''}
+  ${f.tot?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}
+  <div class="row sm"><span>Chapter ${f.ch} of ${f.tot||'?'}</span><span class="stars" aria-label="${f.rating} stars">${f.rating?'★'.repeat(f.rating)+'☆'.repeat(5-f.rating):''}</span></div>
+  ${f.shelves.length||f.series?`<div class="chips">${f.series?`<span class="chip">Series: ${esc(f.series)}</span>`:''}${f.shelves.map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div>`:''}
+  <div class="acts"><button data-a="plus">+1 chapter</button>${f.url?`<a href="${esc(f.chapUrl||f.url)}" target="_blank" rel="noopener noreferrer">Resume on AO3</a>`:''}</div></article>`;
+}
+function render(){
+  document.documentElement[S.theme=='auto'?'removeAttribute':'setAttribute']('data-theme',S.theme);
+  const counts={all:S.fics.length};ST.forEach(([k])=>counts[k]=S.fics.filter(f=>f.status==k).length);
+  $('#tabs').innerHTML=[['all','All'],...ST].map(([k,n])=>`<button class="tab ${V.st==k?'on':''}" data-st="${k}">${n}<small>${counts[k]}</small></button>`).join('');
+  const sh=allShelves(),fd=[...new Set(S.fics.map(f=>f.fandom).filter(Boolean))].sort();
+  $('#fShelf').innerHTML='<option value="">All shelves</option>'+sh.map(s=>`<option ${V.shelf==s?'selected':''}>${esc(s)}</option>`).join('');
+  $('#fFandom').innerHTML='<option value="">All fandoms</option>'+fd.map(s=>`<option ${V.fandom==s?'selected':''}>${esc(s)}</option>`).join('');
+  $('#fSort').value=V.sort;
+  const a=filtered();let h='';
+  if(S.fics.length>=5&&Date.now()-S.lastBackup>2592e6)h+=`<div class="banner"><span>You haven’t backed up in a while. Browsers can clear saved data.</span><button data-a="settings">Back up</button></div>`;
+  if(!S.fics.length)h+=`<div class="empty"><h2>Your shelf is empty</h2><p>Tap Add fic, then paste an AO3 link or the text you get from Share.<br>Nothing is fetched from AO3, so fill in the title and author yourself if they don’t come through.</p></div>`;
+  else{
+    h+=`<div class="meta"><span>${a.length} fic${a.length==1?'':'s'}</span><button class="chip" data-a="group">${V.group?'Ungroup':'Group by series'}</button></div>`;
+    if(V.group){const g={};a.forEach(f=>(g[f.series||'']=g[f.series||'']||[]).push(f));
+      h+=Object.keys(g).sort((x,y)=>!x?1:!y?-1:x.localeCompare(y)).map(k=>`<h4 class="gh">${k?esc(k):'No series'}${k?`<small>${g[k].filter(f=>f.status=='finished').length} of ${g[k].length} finished</small>`:''}</h4>`+g[k].map(card).join('')).join('');
+    }else h+=a.map(card).join('')||`<div class="empty">Nothing matches these filters.</div>`;
+  }
+  $('#list').innerHTML=h;
+}
+
+/* sheets */
+function sheet(h){$('#sh').innerHTML=h;$('#ov').hidden=false;$('#sh').scrollTop=0}
+function closeSheet(){$('#ov').hidden=true;cur=null}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
+function stars(){document.querySelectorAll('.star').forEach(b=>{const on=+b.dataset.r<=cur.rating;b.classList.toggle('on',on);b.textContent=on?'★':'☆'})}
+
+function openForm(f,isNew,raw){
+  cur={f,isNew,rating:f.rating,id:f.id,url:f.url,chapUrl:f.chapUrl};
+  const sh=allShelves(),v=(k)=>esc(f[k]);
+  sheet(`<h2>${isNew?'Add a fic':'Edit fic'}</h2>
+  <label>AO3 link or shared text<textarea id="link" rows="2" placeholder="https://archiveofourown.org/works/…">${esc(raw||f.chapUrl||f.url||'')}</textarea></label>
+  <div class="hint" id="hint"></div>
+  ${isNew?'<button data-a="clip" class="chip">Paste from clipboard</button>':''}
+  <label>Title<input id="title" value="${v('title')}"></label>
+  <div class="two"><label>Author<input id="author" value="${v('author')}"></label><label>Fandom<input id="fandom" value="${v('fandom')}"></label></div>
+  <div class="two"><label>Ship<input id="ship" value="${v('ship')}"></label><label>Series<input id="series" value="${v('series')}"></label></div>
+  <div class="two"><label>Chapters read<input id="ch" type="number" min="0" inputmode="numeric" value="${f.ch}"></label><label>Total chapters<input id="tot" type="number" min="0" inputmode="numeric" value="${f.tot||''}" placeholder="unknown"></label></div>
+  <label>Status<select id="status">${ST.map(([k,n])=>`<option value="${k}" ${f.status==k?'selected':''}>${n}</option>`).join('')}</select></label>
+  <div class="lbl">Rating</div><div>${[1,2,3,4,5].map(i=>`<button class="star" data-r="${i}" aria-label="${i} stars">☆</button>`).join('')}</div>
+  <div class="lbl">Shelves</div><div class="chips" id="shelfChips">${sh.map(s=>`<button class="chip ${f.shelves.includes(s)?'on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  <input id="newShelf" placeholder="New shelves, separated by commas" style="margin-top:8px">
+  <label>Private notes<textarea id="notes" rows="3">${v('notes')}</textarea></label>
+  <div class="bar"><button class="pri" data-a="save">Save</button><button data-a="close">Cancel</button>${isNew?'':'<button class="danger" data-a="del">Delete</button>'}</div>`);
+  stars();if(raw)applyParse(raw);
+}
+function applyParse(t){
+  const p=parseLink(t),h=$('#hint');
+  if(!p){h.className='hint err';h.textContent=t.trim()?'No AO3 work link found. You can still fill in the details by hand.':'';return}
+  h.className='hint ok';h.textContent='Recognized work #'+p.id+(p.chapUrl?' (chapter link saved for Resume)':'');
+  const set=(k,val)=>{const e=$('#'+k);if(e&&val&&(cur.isNew||!e.value))e.value=val};
+  if(cur.isNew||cur.id==p.id){cur.id=p.id;cur.url=p.url;cur.chapUrl=p.chapUrl||cur.chapUrl}
+  set('title',p.title);set('author',p.author);set('fandom',p.fandom);
+  if(p.chNum){$('#ch').value=p.chNum}
+  if(cur.isNew&&(p.chNum||p.chapUrl)&&$('#status').value=='want')$('#status').value='reading';
+}
+function saveForm(){
+  const g=k=>$('#'+k).value.trim(),f=cur.f;
+  if(!g('title')&&!cur.url){toast('Add a title or an AO3 link first');return}
+  const id=cur.isNew?(cur.id||'m'+Date.now()):f.id;
+  if(cur.isNew&&S.fics.some(x=>x.id==id)){const ex=S.fics.find(x=>x.id==id);toast('Already on your shelf');openForm(ex,false);return}
+  const news=g('newShelf').split(',').map(s=>s.trim()).filter(Boolean);
+  const shelves=[...new Set([...[...document.querySelectorAll('#shelfChips .on')].map(b=>b.dataset.s),...news])];
+  S.shelves=[...new Set([...S.shelves,...news])];
+  const tot=Math.max(0,+g('tot')||0),ch=Math.max(0,+g('ch')||0),status=g('status');
+  Object.assign(f,{id,url:cur.url||f.url,chapUrl:cur.chapUrl,title:g('title')||'Untitled',author:g('author'),fandom:g('fandom'),ship:g('ship'),series:g('series'),ch,tot,status:(status=='reading'&&tot&&ch>=tot)?'finished':status,rating:cur.rating,shelves,notes:$('#notes').value.trim(),updated:Date.now()});
+  if(cur.isNew)S.fics.push(f);
+  closeSheet();save();toast('Saved');
+}
+function openSettings(){
+  const sh=allShelves();
+  sheet(`<h2>Settings and backup</h2>
+  <div class="lbl">Theme</div><div class="chips">${['auto','light','dark'].map(t=>`<button class="chip ${S.theme==t?'on':''}" data-a="theme" data-v="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+  <div class="lbl">Shelves</div>${sh.length?sh.map(s=>`<div class="shr"><span>${esc(s)} <small>(${S.fics.filter(f=>f.shelves.includes(s)).length})</small></span><button class="danger" data-a="delshelf" data-s="${esc(s)}">Remove</button></div>`).join(''):'<p class="hint">No shelves yet. Add them when you save a fic.</p>'}
+  <div class="lbl">Your data ${S.lastBackup?'(last exported '+new Date(S.lastBackup).toLocaleDateString()+')':'(never exported)'}</div>
+  <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="imp">Import from box</button></div>
+  <textarea id="box" rows="6" placeholder="Exports appear here. To restore, paste a JSON export here and tap Import." style="margin-top:8px"></textarea>
+  <p class="hint">Everything is stored on this device only, in this browser. Export now and then.</p>
+  <div class="bar"><button data-a="close">Done</button></div>`);
+}
+const csv=()=>[['title','author','fandom','ship','series','status','rating','chapters_read','chapters_total','shelves','url','notes'],...S.fics.map(f=>[f.title,f.author,f.fandom,f.ship,f.series,f.status,f.rating,f.ch,f.tot||'',f.shelves.join('; '),f.url,f.notes])].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+
+function act(a,b){
+  const card=b.closest('.card'),fic=card&&S.fics.find(x=>x.id==card.dataset.id);
+  if(a=='add')openForm(blank(),true);
+  else if(a=='settings')openSettings();
+  else if(a=='close')closeSheet();
+  else if(a=='save')saveForm();
+  else if(a=='group'){V.group=!V.group;render()}
+  else if(a=='plus'&&fic){fic.ch++;if(fic.status=='want')fic.status='reading';if(fic.tot&&fic.ch>=fic.tot)fic.status='finished';fic.updated=Date.now();save()}
+  else if(a=='del'){if(b.dataset.sure){S.fics=S.fics.filter(x=>x.id!=cur.f.id);closeSheet();save();toast('Deleted')}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}
+  else if(a=='clip'){navigator.clipboard.readText().then(t=>{$('#link').value=t;applyParse(t)}).catch(()=>toast('Clipboard blocked. Paste into the box instead.'))}
+  else if(a=='theme'){S.theme=b.dataset.v;persist();render();openSettings()}
+  else if(a=='delshelf'){const s=b.dataset.s;S.shelves=S.shelves.filter(x=>x!=s);S.fics.forEach(f=>f.shelves=f.shelves.filter(x=>x!=s));if(V.shelf==s)V.shelf='';save();openSettings()}
+  else if(a=='exj'||a=='exc'){$('#box').value=a=='exj'?JSON.stringify({fics:S.fics,shelves:S.shelves},null,1):csv();S.lastBackup=Date.now();persist();toast('Export ready. Tap Copy.')}
+  else if(a=='copy'){const x=$('#box');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied')).catch(()=>toast('Select the text and copy it'))}catch(e){toast('Select the text and copy it')}}
+  else if(a=='imp'){
+    try{const d=JSON.parse($('#box').value),arr=Array.isArray(d)?d:d.fics;if(!Array.isArray(arr))throw 0;let n=0;
+      arr.forEach(x=>{if(!x||!x.id)return;const f=Object.assign(blank(),x,{shelves:Array.isArray(x.shelves)?x.shelves:[]}),i=S.fics.findIndex(y=>y.id==f.id);
+        if(i<0){S.fics.push(f);n++}else if((f.updated||0)>(S.fics[i].updated||0)){S.fics[i]=f;n++}});
+      if(d.shelves)S.shelves=[...new Set([...S.shelves,...d.shelves])];
+      save();closeSheet();toast('Imported '+n+' fic'+(n==1?'':'s'))}
+    catch(e){toast('That doesn’t look like a Fic Shelf JSON export')}
+  }
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.id=='ov'){closeSheet();return}
+  const b=t.closest('[data-a]');if(b){act(b.dataset.a,b);return}
+  const st=t.closest('[data-st]');if(st){V.st=st.dataset.st;render();return}
+  const chip=t.closest('button[data-s]');if(chip){chip.classList.toggle('on');return}
+  const star=t.closest('[data-r]');if(star&&cur){cur.rating=cur.rating==+star.dataset.r?0:+star.dataset.r;stars();return}
+  if(t.closest('a'))return;
+  const c=t.closest('.card');if(c){const f=S.fics.find(x=>x.id==c.dataset.id);if(f)openForm(f,false)}
+});
+document.addEventListener('input',e=>{if(e.target.id=='link'&&cur)applyParse(e.target.value)});
+$('#q').addEventListener('input',e=>{V.q=e.target.value;render()});
+$('#fShelf').addEventListener('change',e=>{V.shelf=e.target.value;render()});
+$('#fFandom').addEventListener('change',e=>{V.fandom=e.target.value;render()});
+$('#fSort').addEventListener('change',e=>{V.sort=e.target.value;render()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('#ov').hidden)closeSheet()});
+
+(async()=>{
+  await idb();
+  const d=await load();
+  if(d&&Array.isArray(d.fics))S=Object.assign(S,d);
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  render();
+  /* Web Share Target: arrives as ?title=&text=&url= when installed from your own host */
+  const p=new URLSearchParams(location.search),raw=[p.get('title'),p.get('text'),p.get('url')].filter(Boolean).join(' ');
+  if(raw){const o=parseLink(raw),ex=o&&S.fics.find(x=>x.id==o.id);history.replaceState(null,'',location.pathname);
+    if(ex){toast('Already on your shelf');openForm(ex,false)}else openForm(blank(),true,raw)}
+})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
