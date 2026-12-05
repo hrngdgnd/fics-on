@@ -203,13 +203,39 @@ function openSettings(){
   <div class="lbl">Theme</div><div class="chips">${['auto','light','dark'].map(t=>`<button class="chip ${S.theme==t?'on':''}" data-a="theme" data-v="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
   <div class="lbl">Shelves</div>${sh.length?sh.map(s=>`<div class="shr"><span>${esc(s)} <small>(${S.fics.filter(f=>f.shelves.includes(s)).length})</small></span><button class="danger" data-a="delshelf" data-s="${esc(s)}">Remove</button></div>`).join(''):'<p class="hint">No shelves yet. Add them when you save a fic.</p>'}
   <div class="lbl">Your data ${S.lastBackup?'(last exported '+new Date(S.lastBackup).toLocaleDateString()+')':'(never exported)'}</div>
-  <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="imp">Import from box</button></div>
+  <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="file">Import file</button><button class="chip" data-a="imp">Import from box</button><input id="file" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>
   <textarea id="box" rows="6" placeholder="Exports appear here. To restore, paste a JSON export here and tap Import." style="margin-top:8px"></textarea>
-  <p class="hint">Everything is stored on this device only, in this browser. Export now and then.</p>
+  <p class="hint">Import file accepts a JSON or CSV export. JSON restores everything, and the newer copy of a fic wins. CSV only adds fics that aren’t already on your shelf. Everything is stored on this device only, so export now and then.</p>
   <div class="bar"><button data-a="close">Done</button></div>`);
 }
 const csv=()=>[['title','author','fandom','ship','series','status','rating','chapters_read','chapters_total','shelves','url','notes'],...S.fics.map(f=>[f.title,f.author,f.fandom,f.ship,f.series,f.status,f.rating,f.ch,f.tot||'',f.shelves.join('; '),f.url,f.notes])].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
 
+function fromCsv(t){
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch=='"')q=true;
+    else if(ch==','){r.push(c);c=''}
+    else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(c);c='';rows.push(r);r=[]}
+    else c+=ch}
+  if(c||r.length){r.push(c);rows.push(r)}
+  const h=rows.shift().map(x=>x.trim().toLowerCase());
+  return rows.filter(x=>x.some(Boolean)).map(x=>{const o={};h.forEach((k,i)=>o[k]=x[i]);const m=parseLink(o.url||'');
+    return {_csv:1,id:m?m.id:'m'+Date.now()+Math.random().toString(36).slice(2,6),url:m?m.url:'',title:o.title||'Untitled',author:o.author||'',fandom:o.fandom||'',ship:o.ship||'',series:o.series||'',status:ST.some(s=>s[0]==o.status)?o.status:'want',rating:Math.min(5,+o.rating||0),ch:+o.chapters_read||0,tot:+o.chapters_total||0,shelves:(o.shelves||'').split(';').map(s=>s.trim()).filter(Boolean),notes:o.notes||''}});
+}
+function importData(txt){
+  txt=txt.replace(/^\uFEFF/,'').trim();let arr,sh=[];
+  if(txt[0]=='{'||txt[0]=='['){const d=JSON.parse(txt);arr=Array.isArray(d)?d:d.fics;sh=d.shelves||[]}
+  else arr=fromCsv(txt);
+  if(!Array.isArray(arr))throw 0;
+  let n=0;
+  arr.forEach(x=>{if(!x||!x.id)return;const csv=x._csv;delete x._csv;
+    const f=Object.assign(blank(),x,{shelves:Array.isArray(x.shelves)?x.shelves:[]}),i=S.fics.findIndex(y=>y.id==f.id);
+    if(i<0){S.fics.push(f);n++}else if(!csv&&(f.updated||0)>(S.fics[i].updated||0)){S.fics[i]=f;n++}});
+  S.shelves=[...new Set([...S.shelves,...sh])];
+  return n;
+}
+function doImport(txt){try{const n=importData(txt);save();closeSheet();toast('Imported '+n+' fic'+(n==1?'':'s'))}catch(e){toast('Couldn’t read that. Use a Fic Shelf JSON or CSV export.')}}
 function act(a,b){
   const card=b.closest('.card'),fic=card&&S.fics.find(x=>x.id==card.dataset.id);
   if(a=='add')openForm(blank(),true);
@@ -224,14 +250,8 @@ function act(a,b){
   else if(a=='delshelf'){const s=b.dataset.s;S.shelves=S.shelves.filter(x=>x!=s);S.fics.forEach(f=>f.shelves=f.shelves.filter(x=>x!=s));if(V.shelf==s)V.shelf='';save();openSettings()}
   else if(a=='exj'||a=='exc'){$('#box').value=a=='exj'?JSON.stringify({fics:S.fics,shelves:S.shelves},null,1):csv();S.lastBackup=Date.now();persist();toast('Export ready. Tap Copy.')}
   else if(a=='copy'){const x=$('#box');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied')).catch(()=>toast('Select the text and copy it'))}catch(e){toast('Select the text and copy it')}}
-  else if(a=='imp'){
-    try{const d=JSON.parse($('#box').value),arr=Array.isArray(d)?d:d.fics;if(!Array.isArray(arr))throw 0;let n=0;
-      arr.forEach(x=>{if(!x||!x.id)return;const f=Object.assign(blank(),x,{shelves:Array.isArray(x.shelves)?x.shelves:[]}),i=S.fics.findIndex(y=>y.id==f.id);
-        if(i<0){S.fics.push(f);n++}else if((f.updated||0)>(S.fics[i].updated||0)){S.fics[i]=f;n++}});
-      if(d.shelves)S.shelves=[...new Set([...S.shelves,...d.shelves])];
-      save();closeSheet();toast('Imported '+n+' fic'+(n==1?'':'s'))}
-    catch(e){toast('That doesn’t look like a Fic Shelf JSON export')}
-  }
+  else if(a=='imp')doImport($('#box').value);
+  else if(a=='file')$('#file').click();
 }
 document.addEventListener('click',e=>{
   const t=e.target;
@@ -243,6 +263,7 @@ document.addEventListener('click',e=>{
   if(t.closest('a'))return;
   const c=t.closest('.card');if(c){const f=S.fics.find(x=>x.id==c.dataset.id);if(f)openForm(f,false)}
 });
+document.addEventListener('change',e=>{if(e.target.id!='file')return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>doImport(String(r.result));r.onerror=()=>toast('Couldn’t read that file');r.readAsText(f);e.target.value=''});
 document.addEventListener('input',e=>{if(e.target.id=='link'&&cur)applyParse(e.target.value)});
 $('#q').addEventListener('input',e=>{V.q=e.target.value;render()});
 $('#fShelf').addEventListener('change',e=>{V.shelf=e.target.value;render()});
