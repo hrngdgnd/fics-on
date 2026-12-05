@@ -90,7 +90,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const ST=[['want','Want to read'],['reading','Reading'],['finished','Finished'],['hold','On hold'],['dnf','DNF']];
 const stName=k=>(ST.find(x=>x[0]==k)||[])[1]||k;
 const OPEN=new Set();
-let S={fics:[],shelves:[],lastBackup:0,theme:'auto'},V={st:'all',q:'',sort:'updated',shelf:'',fandom:'',group:false,sums:false},cur=null,db=null;
+let S={fics:[],shelves:[],lastBackup:0,theme:'auto',fetch:{on:false,proxy:''}},V={st:'all',q:'',sort:'updated',shelf:'',fandom:'',group:false,sums:false},cur=null,db=null;
 
 /* storage: IndexedDB, with in-memory fallback */
 function idb(){return new Promise(res=>{try{const r=indexedDB.open('ficshelf',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
@@ -159,11 +159,12 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clea
 function stars(){document.querySelectorAll('.star').forEach(b=>{const on=+b.dataset.r<=cur.rating;b.classList.toggle('on',on);b.textContent=on?'★':'☆'})}
 
 function openForm(f,isNew,raw){
-  cur={f,isNew,rating:f.rating,id:f.id,url:f.url,chapUrl:f.chapUrl};
+  lastAuto='';cur={f,isNew,rating:f.rating,id:f.id,url:f.url,chapUrl:f.chapUrl};
   const sh=allShelves(),v=(k)=>esc(f[k]);
   sheet(`<h2>${isNew?'Add a fic':'Edit fic'}</h2>
   <label>AO3 link or shared text<textarea id="link" rows="2" placeholder="https://archiveofourown.org/works/…">${esc(raw||f.chapUrl||f.url||'')}</textarea></label>
   <div class="hint" id="hint"></div>
+  ${S.fetch.on?'<button data-a="fetch" class="chip">Fetch details from AO3</button>':''}
   ${isNew?'<div class="chips"><button data-a="clip" class="chip">Paste from clipboard</button><button data-a="file" class="chip">Import AO3 download</button></div>':''}
   <label>Title<input id="title" value="${v('title')}"></label>
   <div class="two"><label>Author<input id="author" value="${v('author')}"></label><label>Fandom<input id="fandom" value="${v('fandom')}"></label></div>
@@ -187,6 +188,7 @@ function applyParse(t){
   set('title',p.title);set('author',p.author);set('fandom',p.fandom);
   if(p.chNum){$('#ch').value=p.chNum}
   if(cur.isNew&&(p.chNum||p.chapUrl)&&$('#status').value=='want')$('#status').value='reading';
+  if(cur.isNew&&!cur.f.title&&S.fetch.on&&S.fetch.proxy&&p.id!==lastAuto){lastAuto=p.id;clearTimeout(ft);ft=setTimeout(()=>{if(cur&&cur.id==p.id)doFetch()},900)}
 }
 function saveForm(){
   const g=k=>$('#'+k).value.trim(),f=cur.f;
@@ -206,6 +208,10 @@ function openSettings(){
   sheet(`<h2>Settings and backup</h2>
   <div class="lbl">Theme</div><div class="chips">${['auto','light','dark'].map(t=>`<button class="chip ${S.theme==t?'on':''}" data-a="theme" data-v="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
   <div class="lbl">Shelves</div>${sh.length?sh.map(s=>`<div class="shr"><span>${esc(s)} <small>(${S.fics.filter(f=>f.shelves.includes(s)).length})</small></span><button class="danger" data-a="delshelf" data-s="${esc(s)}">Remove</button></div>`).join(''):'<p class="hint">No shelves yet. Add them when you save a fic.</p>'}
+  <div class="lbl">Fetch details from AO3 (optional)</div>
+  <div class="chips"><button class="chip ${S.fetch.on?'on':''}" data-a="fetchtoggle">${S.fetch.on?'On':'Off'}</button></div>
+  <input id="proxy" value="${esc(S.fetch.proxy)}" placeholder="https://your-proxy.example/?url={url}" autocapitalize="off" autocomplete="off" style="margin-top:8px">
+  <p class="hint">Off by default. When on, adding a link makes one request for that work’s page, at most one every 5 seconds, and only when you add a fic or tap Fetch. Browsers can’t read AO3 directly, so the request goes through a proxy you set. Use your own (a Cloudflare Worker file is included), since the proxy can see the links you add.</p>
   <div class="lbl">Your data ${S.lastBackup?'(last exported '+new Date(S.lastBackup).toLocaleDateString()+')':'(never exported)'}</div>
   <div class="chips"><button class="chip" data-a="exj">Export JSON</button><button class="chip" data-a="exc">Export CSV</button><button class="chip" data-a="copy">Copy</button><button class="chip" data-a="file">Import file</button><button class="chip" data-a="imp">Import from box</button></div>
   <textarea id="box" rows="6" placeholder="Exports appear here. To restore, paste a JSON export here and tap Import." style="margin-top:8px"></textarea>
@@ -214,6 +220,51 @@ function openSettings(){
 }
 const csv=()=>[['title','author','fandom','ship','series','status','rating','chapters_read','chapters_total','shelves','url','notes','summary'],...S.fics.map(f=>[f.title,f.author,f.fandom,f.ship,f.series,f.status,f.rating,f.ch,f.tot||'',f.shelves.join('; '),f.url,f.notes,f.summary])].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
 
+/* Optional: one user-initiated page request via the proxy set in Settings */
+let lastAuto='',ft,lastFetch=0,cool=0;const FC={};
+function parseWorkPage(html){
+  const d=new DOMParser().parseFromString(html,'text/html'),clean=s=>(s||'').replace(/\s+/g,' ').trim(),q=s=>d.querySelector(s),tx=s=>clean((q(s)||{}).textContent);
+  const title=tx('h2.title');
+  if(!title)throw new Error(/cloudflare|just a moment|retry later/i.test(html)?'blocked':'parse');
+  const au=[...d.querySelectorAll('h3.byline a[rel="author"]')].map(a=>clean(a.textContent));
+  const o={title,author:[...new Set(au)].join(', ')||tx('h3.byline'),fandom:tx('dd.fandom a.tag'),ship:tx('dd.relationship a.tag')};
+  const se=q('dd.series span.series a');if(se)o.series=clean(se.textContent);
+  const c=tx('dd.chapters').match(/(\d+)\/(\d+|\?)/);if(c)o.tot=c[2]=='?'?0:+c[2];
+  const sm=q('div.summary blockquote.userstuff');
+  if(sm){const ps=[...sm.querySelectorAll('p')].map(p=>clean(p.textContent)).filter(Boolean);o.summary=ps.length?ps.join('\n\n'):clean(sm.textContent)}
+  return o;
+}
+async function fetchWork(id){
+  if(FC[id])return FC[id];
+  if(Date.now()<cool)throw new Error('http429');
+  const px=(S.fetch.proxy||'').trim();if(!px)throw new Error('noproxy');
+  const wait=lastFetch+5000-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
+  lastFetch=Date.now();
+  const target='https://archiveofourown.org/works/'+id+'?view_adult=true';
+  const url=px.includes('{url}')?px.replace('{url}',encodeURIComponent(target)):px+encodeURIComponent(target);
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+  try{
+    const r=await fetch(url,{signal:ctl.signal,credentials:'omit'});
+    if(r.status==429)cool=Date.now()+60000;
+    if(!r.ok)throw new Error('http'+r.status);
+    return FC[id]=parseWorkPage(await r.text());
+  }finally{clearTimeout(tm)}
+}
+async function doFetch(){
+  if(!cur||!cur.id||/^m/.test(cur.id)){toast('Add an AO3 work link first');return}
+  if(!S.fetch.proxy){toast('Add a proxy in Settings first');return}
+  const id=cur.id,h=$('#hint');h.className='hint';h.textContent='Fetching details from AO3…';
+  try{
+    const o=await fetchWork(id);if(!cur||cur.id!=id)return;
+    ['title','author','fandom','ship','series','summary'].forEach(k=>{const e=$('#'+k);if(e&&o[k]&&!e.value.trim())e.value=o[k]});
+    if(o.tot!==undefined&&$('#tot'))$('#tot').value=o.tot||'';
+    h.className='hint ok';h.textContent='Details filled in from AO3. Check them, then save.';
+  }catch(e){
+    if(!cur||cur.id!=id)return;
+    const m=String(e&&e.message);h.className='hint err';
+    h.textContent=m=='blocked'?'AO3 blocked the request. Try again later or fill in the details by hand.':m=='http429'?'AO3 asked for a slower pace. Try again in a few minutes.':/^http/.test(m)?'The proxy returned an error ('+m.slice(4)+'). Check it in Settings.':'Couldn’t reach AO3 through the proxy. Check the proxy address in Settings.';
+  }
+}
 /* AO3 download import (EPUB or HTML), parsed on-device */
 async function unzip(buf){
   const v=new DataView(buf),u=new Uint8Array(buf),dec=new TextDecoder();let e=-1;
@@ -326,6 +377,8 @@ function act(a,b){
   else if(a=='copy'){const x=$('#box');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied')).catch(()=>toast('Select the text and copy it'))}catch(e){toast('Select the text and copy it')}}
   else if(a=='imp')doImport($('#box').value);
   else if(a=='file')$('#file').click();
+  else if(a=='fetch')doFetch();
+  else if(a=='fetchtoggle'){S.fetch.on=!S.fetch.on;persist();openSettings()}
 }
 document.addEventListener('click',e=>{
   const t=e.target;
@@ -337,7 +390,7 @@ document.addEventListener('click',e=>{
   if(t.closest('a'))return;
   const c=t.closest('.card');if(c){const f=S.fics.find(x=>x.id==c.dataset.id);if(f)openForm(f,false)}
 });
-document.addEventListener('change',e=>{if(e.target.id!='file')return;const fs=[...e.target.files];e.target.value='';if(fs.length)importFiles(fs)});
+document.addEventListener('change',e=>{if(e.target.id=='proxy'){S.fetch.proxy=e.target.value.trim();persist();return}if(e.target.id!='file')return;const fs=[...e.target.files];e.target.value='';if(fs.length)importFiles(fs)});
 document.addEventListener('input',e=>{if(e.target.id=='link'&&cur)applyParse(e.target.value)});
 $('#q').addEventListener('input',e=>{V.q=e.target.value;render()});
 $('#fShelf').addEventListener('change',e=>{V.shelf=e.target.value;render()});
